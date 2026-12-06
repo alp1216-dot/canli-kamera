@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Canlı Kamera Hareket Algılayıcı</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #070b12;
+      color: #e2e8f0;
+      padding: 16px;
+      display: flex;
+      justify-content: center;
+    }
+    .kapsayici {
+      width: 100%;
+      max-width: 1040px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .ust-bar {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 16px;
+      padding: 16px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    h1 { margin: 0; font-size: 19px; color: #38bdf8; }
+    .alt { font-size: 12px; color: #94a3b8; margin-top: 3px; }
+    .buton-grup { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 15px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    #btnBaslat { background: #0284c7; color: #fff; }
+    #btnBaslat:hover { background: #0ea5e9; }
+    #btnDurdur { background: #1e293b; color: #cbd5e1; }
+    #btnDurdur:disabled { opacity: 0.45; cursor: not-allowed; }
+    #btnManuel { background: #10b981; color: #022c22; }
+    #btnManuel:disabled { opacity: 0.45; cursor: not-allowed; }
+    #btnTemizle { background: #334155; color: #f1f5f9; }
+
+    .ana-grid {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 820px) { .ana-grid { grid-template-columns: 1fr; } }
+
+    .kamera-kart {
+      background: #0f172a;
+      border: 2px solid #1e293b;
+      border-radius: 16px;
+      padding: 12px;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .kamera-kart.alarm {
+      border-color: #ef4444;
+      box-shadow: 0 0 28px rgba(239, 68, 68, 0.35);
+    }
+    .video-alani {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      background: #020617;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    video, #overlayCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .hud-ust {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+    }
+    .rozet {
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(15, 23, 42, 0.85);
+      color: #cbd5e1;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .rozet.aktif { background: rgba(220, 38, 38, 0.9); color: #fff; }
+
+    .kontrol-panel {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .kutu {
+      background: #080d1a;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .etiket { font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: #94a3b8; }
+    .buyuk-sayi { font-size: 26px; font-weight: 800; margin-top: 4px; color: #f8fafc; }
+    .cubuk-dis {
+      width: 100%;
+      height: 8px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .cubuk-ic {
+      height: 100%;
+      width: 0%;
+      background: #38bdf8;
+      transition: width 0.08s;
+    }
+    .ayar-satir {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      margin-top: 10px;
+    }
+    input[type="range"] { width: 52%; accent-color: #38bdf8; }
+    input[type="checkbox"] { width: 17px; height: 17px; accent-color: #38bdf8; cursor: pointer; }
+
+    .galeri-kart {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 16px;
+      padding: 16px;
+    }
+    .galeri-baslik {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .galeri-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 12px;
+    }
+    .kayit-oge {
+      background: #080d1a;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .kayit-oge img {
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      object-fit: cover;
+      display: block;
+    }
+    .kayit-alt {
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: #94a3b8;
+    }
+    .indir-link {
+      color: #38bdf8;
+      text-decoration: none;
+      font-weight: 700;
+    }
+    .bos-mesaj { color: #64748b; font-size: 13px; padding: 12px 0; }
+  </style>
+</head>
+<body>
+  <div class="kapsayici">
+    <div class="ust-bar">
+      <div>
+        <h1>📹 Canlı Kamera Hareket Algılayıcı</h1>
+        <div class="alt">Piksel değişim analiziyle hareketi tespit eder, kare işaretler ve otomatik fotoğraf kaydeder.</div>
+      </div>
+      <div class="buton-grup">
+        <button id="btnBaslat" onclick="kamerayiBaslat()">▶ Kamerayı Başlat</button>
+        <button id="btnDurdur" onclick="kamerayiDurdur()" disabled>■ Durdur</button>
+        <button id="btnManuel" onclick="kareYakala('Manuel')" disabled>📸 Anlık Çek</button>
+      </div>
+    </div>
+
+    <div class="ana-grid">
+      <div class="kamera-kart" id="kameraKart">
+        <div class="video-alani">
+          <video id="video" autoplay playsinline muted></video>
+          <canvas id="overlayCanvas"></canvas>
+          <div class="hud-ust">
+            <span class="rozet" id="durumRozet">Kamera Kapalı</span>
+            <span class="rozet" id="saatRozet">--:--:--</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="kontrol-panel">
+        <div class="kutu">
+          <div class="etiket">Hareket Yoğunluğu</div>
+          <div class="buyuk-sayi" id="yogunlukYazi">%0.0</div>
+          <div class="cubuk-dis"><div class="cubuk-ic" id="yogunlukBar"></div></div>
+        </div>
+
+        <div class="kutu">
+          <div class="etiket">Algılama Ayarları</div>
+          <div class="ayar-satir">
+            <span>Hassasiyet Eşiği: <strong id="esikYazi">2.5%</strong></span>
+            <input type="range" id="esikSlider" min="0.5" max="15" step="0.5" value="2.5"
+              oninput="document.getElementById('esikYazi').textContent = this.value + '%'" />
+          </div>
+          <div class="ayar-satir">
+            <span>Kayıt Aralığı: <strong id="beklemeYazi">3 sn</strong></span>
+            <input type="range" id="beklemeSlider" min="1" max="15" step="1" value="3"
+              oninput="document.getElementById('beklemeYazi').textContent = this.value + ' sn'" />
+          </div>
+          <div class="ayar-satir">
+            <span>Otomatik Fotoğraf Çek</span>
+            <input type="checkbox" id="otoCekim" checked />
+          </div>
+          <div class="ayar-satir">
+            <span>Sesli Uyarı (Bip)</span>
+            <input type="checkbox" id="sesUyari" checked />
+          </div>
+          <div class="ayar-satir">
+            <span>Hareket Bölgesini Çiz</span>
+            <input type="checkbox" id="kutuCiz" checked />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="galeri-kart">
+      <div class="galeri-baslik">
+        <div>
+          <strong>Yakalanan Hareket Kareleri (<span id="kayitSayisi">0</span>)</strong>
+        </div>
+        <button id="btnTemizle" onclick="galeriyiTemizle()">Listeyi Temizle</button>
+      </div>
+      <div class="galeri-grid" id="galeriGrid">
+        <div class="bos-mesaj">Henüz yakalanan bir hareket kaydı yok.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Arka plan piksel analizi için gizli küçük tuval -->
+  <canvas id="analizCanvas" width="160" height="100" style="display:none;"></canvas>
+
+  <script>
+    const video = document.getElementById("video");
+    const overlayCanvas = document.getElementById("overlayCanvas");
+    const oCtx = overlayCanvas.getContext("2d");
+    const analizCanvas = document.getElementById("analizCanvas");
+    const aCtx = analizCanvas.getContext("2d", { willReadFrequently: true });
+
+    let stream = null;
+    let calisiyor = false;
+    let animId = null;
+    let oncekiKare = null;
+    let sonKayitZamani = 0;
+    let kayitAdedi = 0;
+    let audioCtx = null;
+
+    setInterval(() => {
+      document.getElementById("saatRozet").textContent = new Date().toLocaleTimeString("tr-TR");
+    }, 500);
+
+    function alarmBipCal() {
+      if (!document.getElementById("sesUyari").checked) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.18);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.18);
+      } catch (e) {}
+    }
+
+    async function kamerayiBaslat() {
+      if (calisiyor) return;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+        video.srcObject = stream;
+        await video.play();
+
+        overlayCanvas.width = video.videoWidth || 640;
+        overlayCanvas.height = video.videoHeight || 400;
+
+        calisiyor = true;
+        oncekiKare = null;
+        document.getElementById("btnBaslat").disabled = true;
+        document.getElementById("btnDurdur").disabled = false;
+        document.getElementById("btnManuel").disabled = false;
+        document.getElementById("durumRozet").textContent = "İzleniyor (Sakin)";
+        document.getElementById("durumRozet").classList.remove("aktif");
+
+        kareAnalizDongusu();
+      } catch (err) {
+        alert("Kamera açılamadı: " + err.message);
+      }
+    }
+
+    function kamerayiDurdur() {
+      calisiyor = false;
+      if (animId) cancelAnimationFrame(animId);
+      if (stream) {
+        stream.getTracks().forEach(t => t.stop());
+        stream = null;
+      }
+      oCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+      document.getElementById("kameraKart").classList.remove("alarm");
+      document.getElementById("durumRozet").textContent = "Kamera Kapalı";
+      document.getElementById("durumRozet").classList.remove("aktif");
+      document.getElementById("btnBaslat").disabled = false;
+      document.getElementById("btnDurdur").disabled = true;
+      document.getElementById("btnManuel").disabled = true;
+    }
+
+    function kareAnalizDongusu() {
+      if (!calisiyor) return;
+
+      const w = analizCanvas.width;
+      const h = analizCanvas.height;
+      aCtx.drawImage(video, 0, 0, w, h);
+      const simdiki = aCtx.getImageData(0, 0, w, h).data;
+
+      oCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+
+      if (oncekiKare) {
+        let degisenPiksel = 0;
+        const toplamPiksel = w * h;
+        let minX = w, minY = h, maxX = 0, maxY = 0;
+
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const idx = (y * w + x) * 4;
+            const rFark = Math.abs(simdiki[idx] - oncekiKare[idx]);
+            const gFark = Math.abs(simdiki[idx + 1] - oncekiKare[idx + 1]);
+            const bFark = Math.abs(simdiki[idx + 2] - oncekiKare[idx + 2]);
+            const ortFark = (rFark + gFark + bFark) / 3;
+
+            if (ortFark > 28) {
+              degisenPiksel++;
+              if (x < minX) minX = x;
+              if (y < minY) minY = y;
+              if (x > maxX) maxX = x;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+
+        const hareketYuzde = (degisenPiksel / toplamPiksel) * 100;
+        const esik = Number(document.getElementById("esikSlider").value);
+
+        document.getElementById("yogunlukYazi").textContent = "%" + hareketYuzde.toFixed(1);
+        const bar = document.getElementById("yogunlukBar");
+        bar.style.width = Math.min(100, hareketYuzde * 5) + "%";
+        bar.style.background = hareketYuzde > esik ? "#ef4444" : "#38bdf8";
+
+        const kart = document.getElementById("kameraKart");
+        const rozet = document.getElementById("durumRozet");
+
+        if (hareketYuzde > esik) {
+          kart.classList.add("alarm");
+          rozet.textContent = "HAREKET ALGILANDI!";
+          rozet.classList.add("aktif");
+
+          if (document.getElementById("kutuCiz").checked && maxX > minX && maxY > minY) {
+            const scaleX = overlayCanvas.width / w;
+            const scaleY = overlayCanvas.height / h;
+            oCtx.strokeStyle = "#ef4444";
+            oCtx.lineWidth = 3;
+            oCtx.strokeRect(
+              minX * scaleX,
+              minY * scaleY,
+              (maxX - minX) * scaleX,
+              (maxY - minY) * scaleY
+            );
+          }
+
+          const simdi = Date.now();
+          const beklemeMs = Number(document.getElementById("beklemeSlider").value) * 1000;
+          if (simdi - sonKayitZamani >= beklemeMs) {
+            sonKayitZamani = simdi;
+            alarmBipCal();
+            if (document.getElementById("otoCekim").checked) {
+              kareYakala("%" + hareketYuzde.toFixed(1));
+            }
+          }
+        } else {
+          kart.classList.remove("alarm");
+          rozet.textContent = "İzleniyor (Sakin)";
+          rozet.classList.remove("aktif");
+        }
+      }
+
+      oncekiKare = new Uint8ClampedArray(simdiki);
+      animId = requestAnimationFrame(kareAnalizDongusu);
+    }
+
+    function kareYakala(etiket) {
+      if (!video.videoWidth) return;
+      const snap = document.createElement("canvas");
+      snap.width = video.videoWidth;
+      snap.height = video.videoHeight;
+      const sCtx = snap.getContext("2d");
+
+      sCtx.drawImage(video, 0, 0, snap.width, snap.height);
+      sCtx.drawImage(overlayCanvas, 0, 0, snap.width, snap.height);
+
+      // Alt köşeye zaman damgası bas
+      const zaman = new Date().toLocaleTimeString("tr-TR");
+      sCtx.fillStyle = "rgba(0, 0, 0, 0.65)";
+      sCtx.fillRect(12, snap.height - 38, 220, 26);
+      sCtx.fillStyle = "#fff";
+      sCtx.font = "bold 14px sans-serif";
+      sCtx.fillText(`${zaman} • ${etiket}`, 20, snap.height - 20);
+
+      const veriUrl = snap.toDataURL("image/jpeg", 0.9);
+      const grid = document.getElementById("galeriGrid");
+      if (kayitAdedi === 0) grid.innerHTML = "";
+
+      kayitAdedi++;
+      document.getElementById("kayitSayisi").textContent = kayitAdedi;
+
+      const kart = document.createElement("div");
+      kart.className = "kayit-oge";
+      kart.innerHTML = `
+        <img src="${veriUrl}" alt="Hareket karesi" />
+        <div class="kayit-alt">
+          <span>${zaman} (${etiket})</span>
+          <a class="indir-link" href="${veriUrl}" download="hareket_${kayitAdedi}.jpg">İndir</a>
+        </div>
+      `;
+      grid.prepend(kart);
+    }
+
+    function galeriyiTemizle() {
+      kayitAdedi = 0;
+      document.getElementById("kayitSayisi").textContent = "0";
+      document.getElementById("galeriGrid").innerHTML =
+        '<div class="bos-mesaj">Henüz yakalanan bir hareket kaydı yok.</div>';
+    }
+  </script>
+</body>
+</html>
